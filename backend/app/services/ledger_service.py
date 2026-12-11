@@ -86,7 +86,58 @@ def registration_event_data(
         "unit": product["unit"],
         "origin": product["origin"],
         "harvest_date": product["harvest_date"],
+        **_price_fields(product),
     }
+
+
+def _price_fields(product: dict[str, Any]) -> dict[str, Any]:
+    """The agreed price, recorded only for batches that have one (BPT-113).
+
+    Batches registered before pricing have no price. They are not given one, and their historical
+    registration blocks are not rewritten, so the fields are omitted rather than set to null.
+    """
+    if product.get("unit_price_paise") is None:
+        return {}
+    return {"unit_price_paise": product["unit_price_paise"], "currency": "INR"}
+
+
+def payment_event_data(
+    *,
+    event_id: int,
+    event_type: str,
+    batch_id: str,
+    payment_id: int,
+    status: str,
+    amount_paise: int,
+    currency: str,
+    simulated_reference: str | None,
+    event_timestamp: str,
+    failure_reason: str | None = None,
+) -> dict[str, Any]:
+    """The event data recorded for a simulated payment outcome (BPT-113).
+
+    Contains the batch, the payment and the amount, plus the payer and recipient roles. It holds no
+    user IDs, names, account details or session values.
+    """
+    data: dict[str, Any] = {
+        "event_type": event_type,
+        "event_id": event_id,
+        "batch_id": batch_id,
+        "actor_role": "retailer",
+        "payer_role": "retailer",
+        "recipient_role": "farmer",
+        "payment_id": payment_id,
+        "status": status,
+        "amount_paise": amount_paise,
+        "currency": currency,
+        "simulated": True,
+        "event_timestamp": event_timestamp,
+    }
+    if simulated_reference is not None:
+        data["simulated_reference"] = simulated_reference
+    if failure_reason is not None:
+        data["failure_reason"] = failure_reason
+    return data
 
 
 def shipment_event_data(
@@ -235,7 +286,8 @@ def backfill_registration_ledger(conn: sqlite3.Connection) -> list[int]:
     pending = conn.execute(
         """
         SELECT e.id AS event_id, e.event_timestamp, e.actor_role, e.status,
-               b.batch_code, b.product_name, b.quantity, b.unit, b.origin, b.harvest_date
+               b.batch_code, b.product_name, b.quantity, b.unit, b.origin, b.harvest_date,
+               b.unit_price_paise
         FROM supply_chain_events e
         JOIN product_batches b ON b.id = e.batch_id
         WHERE e.event_type = ?
@@ -259,6 +311,7 @@ def backfill_registration_ledger(conn: sqlite3.Connection) -> list[int]:
                     "unit": row["unit"],
                     "origin": row["origin"],
                     "harvest_date": row["harvest_date"],
+                    "unit_price_paise": row["unit_price_paise"],
                 },
                 actor_role=row["actor_role"],
                 status=row["status"],

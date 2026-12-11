@@ -3,6 +3,8 @@
  * backend/app/services/batch_service.py, which remains the authority.
  */
 
+import { batchTotalPaise, parseRupeesToPaise } from './money.js';
+
 export const BATCH_LIMITS = Object.freeze({
   productName: 120,
   description: 500,
@@ -16,6 +18,7 @@ export const EMPTY_BATCH_FORM = Object.freeze({
   description: '',
   quantity: '',
   unit: '',
+  unitPrice: '',
   origin: '',
   harvestDate: '',
 });
@@ -64,6 +67,19 @@ export function validateBatchForm(values) {
   const unit = requiredText(values.unit, 'Unit', BATCH_LIMITS.unit);
   if (unit) errors.unit = unit;
 
+  // The price is required for new batches (BPT-113). Its total must be a whole number of paise.
+  const unitPrice = String(values.unitPrice ?? '').trim();
+  if (!unitPrice) {
+    errors.unitPrice = 'Price per unit is required.';
+  } else {
+    const parsed = parseRupeesToPaise(unitPrice);
+    if (parsed.error) {
+      errors.unitPrice = parsed.error;
+    } else if (!errors.quantity && batchTotalPaise(quantity, parsed.paise) === null) {
+      errors.unitPrice = 'The batch total cannot be represented exactly in paise. Adjust the quantity or the price.';
+    }
+  }
+
   const origin = requiredText(values.origin, 'Origin or farm location', BATCH_LIMITS.origin);
   if (origin) errors.origin = origin;
 
@@ -87,6 +103,8 @@ export function buildBatchPayload(values) {
     description: description || null,
     quantity: Number(values.quantity.trim()),
     unit: values.unit.trim(),
+    // Sent as text in rupees so no binary floating-point value is involved; the server converts it to paise.
+    unit_price: values.unitPrice.trim(),
     origin: values.origin.trim(),
     harvest_date: values.harvestDate.trim(),
   };

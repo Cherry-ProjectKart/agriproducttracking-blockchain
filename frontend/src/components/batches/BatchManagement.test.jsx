@@ -223,6 +223,7 @@ describe('quantity ceiling in registration', () => {
     description: '',
     quantity: '10',
     unit: 'kg',
+    unitPrice: '25.00',
     origin: 'Farm',
     harvestDate: '2026-10-15',
   };

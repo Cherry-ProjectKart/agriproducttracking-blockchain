@@ -12,7 +12,7 @@ def _connect(db_path):
     return conn
 
 
-def test_init_db_creates_file_and_all_four_tables(db_path):
+def test_init_db_creates_file_and_all_expected_tables(db_path):
     tables = init_db(db_path)
 
     assert tables == sorted(EXPECTED_TABLES)

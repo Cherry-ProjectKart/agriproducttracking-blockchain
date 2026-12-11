@@ -21,6 +21,7 @@ function fillValidForm() {
   fireEvent.change(screen.getByLabelText(/Origin or farm location/), { target: { value: 'Green Valley Farm' } });
   fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: '250' } });
   fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'kg' } });
+  fireEvent.change(screen.getByLabelText(/Price per unit/), { target: { value: '25.00' } });
   fireEvent.change(screen.getByLabelText(/Harvest or registration date/), { target: { value: '2026-10-15' } });
 }
 
@@ -37,10 +38,11 @@ describe('BatchRegistrationForm', () => {
     expect(screen.getByLabelText(/Origin or farm location/)).toBeTruthy();
     expect(screen.getByLabelText(/Quantity/).getAttribute('type')).toBe('number');
     expect(screen.getByLabelText(/^Unit/)).toBeTruthy();
+    expect(screen.getByLabelText(/Price per unit/).getAttribute('inputmode')).toBe('decimal');
     expect(screen.getByLabelText(/Harvest or registration date/).getAttribute('type')).toBe('date');
     expect(screen.getByLabelText('Description')).toBeTruthy();
-    // Five required-field markers on the labels, plus one in the form hint. Description has none.
-    expect(screen.getAllByText('*').length).toBe(6);
+    // Six required-field markers on the labels (including the price), plus one in the form hint. Description has none.
+    expect(screen.getAllByText('*').length).toBe(7);
     expect(screen.getByRole('button', { name: 'Register batch' })).toBeTruthy();
   });
 
@@ -53,6 +55,7 @@ describe('BatchRegistrationForm', () => {
     expect(await screen.findByText('Product name is required.')).toBeTruthy();
     expect(screen.getByText('Quantity is required.')).toBeTruthy();
     expect(screen.getByText('Harvest or registration date is required.')).toBeTruthy();
+    expect(screen.getByText('Price per unit is required.')).toBeTruthy();
     expect(screen.getByLabelText(/Product name/).getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText(/Product name/).getAttribute('aria-describedby')).toBe('batch-productName-error');
     expect(createBatch).not.toHaveBeenCalled();
@@ -87,6 +90,7 @@ describe('BatchRegistrationForm', () => {
       unit: 'kg',
       origin: 'Green Valley Farm',
       harvest_date: '2026-10-15',
+      unit_price: '25.00',
     });
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     // The form is cleared after a successful save.

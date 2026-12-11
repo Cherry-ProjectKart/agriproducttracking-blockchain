@@ -30,6 +30,7 @@ from app.services.batch_service import (
     update_batch_description,
     validate_batch_input,
 )
+from app.services.farmer_service import enrich_batches, farmer_batches, farmer_summary
 from app.services.qr_service import build_tracking_url, render_qr_png
 
 batches_bp = Blueprint("batches", __name__)
@@ -55,6 +56,11 @@ def _submission_key() -> str:
             "so that a repeated submission is not saved twice.",
         )
     return key
+
+
+def _present(batch: dict) -> dict:
+    """A batch with its payment status (BPT-113). Payment state is always derived from stored records."""
+    return _with_links(enrich_batches(get_db(), [batch])[0])
 
 
 def _with_links(batch: dict) -> dict:
@@ -91,14 +97,15 @@ def create_batch():
     except BatchIdAllocationError as exc:
         raise ApiError(503, str(exc)) from exc
 
-    return jsonify({"batch": _with_links(batch)}), (201 if created else 200)
+    return jsonify({"batch": _present(batch)}), (201 if created else 200)
 
 
 @batches_bp.get("/batches")
 @require_role("farmer")
 def list_farmer_batches():
-    batches = [_with_links(batch) for batch in list_batches(get_db(), _active_farmer_id())]
-    return jsonify({"batches": batches}), 200
+    farmer_id = _active_farmer_id()
+    batches = [_with_links(batch) for batch in farmer_batches(get_db(), farmer_id)]
+    return jsonify({"batches": batches, "summary": farmer_summary(batches)}), 200
 
 
 @batches_bp.get("/batches/by-batch-id/<batch_code>")
@@ -109,7 +116,7 @@ def get_farmer_batch_by_batch_id(batch_code: str):
     batch = get_batch_by_batch_id(get_db(), _active_farmer_id(), batch_code)
     if batch is None:
         raise ApiError(404, "Batch not found.")
-    return jsonify({"batch": _with_links(batch)}), 200
+    return jsonify({"batch": _present(batch)}), 200
 
 
 @batches_bp.get("/batches/<int:batch_id>")
@@ -118,7 +125,7 @@ def get_farmer_batch(batch_id: int):
     batch = get_batch(get_db(), _active_farmer_id(), batch_id)
     if batch is None:
         raise ApiError(404, "Batch not found.")
-    return jsonify({"batch": _with_links(batch)}), 200
+    return jsonify({"batch": _present(batch)}), 200
 
 
 @batches_bp.patch("/batches/<int:batch_id>")
@@ -135,7 +142,7 @@ def update_farmer_batch(batch_id: int):
         raise ApiError(400, "Please correct the highlighted fields.", exc.details) from exc
     if batch is None:
         raise ApiError(404, "Batch not found.")
-    return jsonify({"batch": _with_links(batch)}), 200
+    return jsonify({"batch": _present(batch)}), 200
 
 
 @batches_bp.get("/batches/<int:batch_id>/qr.png")

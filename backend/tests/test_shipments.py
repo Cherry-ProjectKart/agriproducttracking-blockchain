@@ -21,6 +21,7 @@ VALID_BATCH = {
     "unit": "kg",
     "origin": "Green Valley Farm",
     "harvest_date": "2026-10-15",
+    "unit_price": "25.00",
 }
 
 

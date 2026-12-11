@@ -24,6 +24,7 @@ VALID = {
     "unit": "kg",
     "origin": "Green Valley Farm",
     "harvest_date": "2026-10-15",
+    "unit_price": "25.00",
 }
 TABLES = ("users", "supply_chain_events", "ledger_blocks")
 # Changes the recorded actor of block 2 without touching its hash. Used by the tampering tests.

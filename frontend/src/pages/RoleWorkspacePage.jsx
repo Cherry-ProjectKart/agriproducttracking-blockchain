@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import FarmerBatchPanel from '../components/batches/FarmerBatchPanel.jsx';
 import DistributorShipmentPanel from '../components/shipments/DistributorShipmentPanel.jsx';
 import RetailerReceiptPanel from '../components/receipts/RetailerReceiptPanel.jsx';
+import FarmerPaymentsPanel from '../components/payments/FarmerPaymentsPanel.jsx';
+import FarmerShipmentTrackingPanel from '../components/tracking/FarmerShipmentTrackingPanel.jsx';
+import RetailerPaymentsPanel from '../components/payments/RetailerPaymentsPanel.jsx';
 import LedgerAudit from '../components/ledger/LedgerAudit.jsx';
 import BatchHistoryPanel from '../components/history/BatchHistoryPanel.jsx';
 import { fetchRoleActions } from '../services/accessService.js';
@@ -82,6 +85,9 @@ export default function RoleWorkspacePage({ role, roleLabel, roleDescription }) 
         {role === 'farmer' ? <FarmerBatchPanel onViewHistory={viewHistory} /> : null}
         {role === 'distributor' ? <DistributorShipmentPanel /> : null}
         {role === 'retailer' ? <RetailerReceiptPanel /> : null}
+        {role === 'farmer' ? <FarmerShipmentTrackingPanel onViewHistory={viewHistory} /> : null}
+        {role === 'farmer' ? <FarmerPaymentsPanel /> : null}
+        {role === 'retailer' ? <RetailerPaymentsPanel /> : null}
       </div>
 
       <h2 className="dashboard__section-heading">Available actions</h2>

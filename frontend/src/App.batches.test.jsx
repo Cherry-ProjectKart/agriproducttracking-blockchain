@@ -26,6 +26,24 @@ vi.mock('./services/healthService.js', () => ({
   fetchHealth: vi.fn(),
 }));
 
+vi.mock('./services/farmerTrackingService.js', () => ({
+  fetchFarmerTracking: vi.fn().mockResolvedValue({
+    batches: [],
+    summary: { batch_count: 0, total_batch_value_paise: 0, amount_received_paise: 0, awaiting_payment_paise: 0, paid_batch_count: 0, awaiting_payment_count: 0, price_not_set_count: 0 },
+  }),
+}));
+
+vi.mock('./services/paymentService.js', () => ({
+  fetchReceivedPayments: vi.fn().mockResolvedValue({
+    summary: { total_received_paise: 0, paid_count: 0, pending_count: 0, failed_count: 0, currency: 'INR', simulated: true, notice: 'SIMULATED PAYMENT — NO REAL MONEY TRANSFERRED' },
+    payments: [],
+  }),
+  fetchPaymentDetail: vi.fn(),
+  fetchDuePayments: vi.fn().mockResolvedValue([]),
+  fetchSentPayments: vi.fn().mockResolvedValue([]),
+  payBatch: vi.fn(),
+}));
+
 vi.mock('./services/shipmentService.js', () => ({
   fetchShipmentBatches: vi.fn().mockResolvedValue([]),
   createShipment: vi.fn(),
@@ -81,6 +99,7 @@ function fillValidForm() {
   fireEvent.change(screen.getByLabelText(/Origin or farm location/), { target: { value: 'Green Valley Farm' } });
   fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: '250' } });
   fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'kg' } });
+  fireEvent.change(screen.getByLabelText(/Price per unit/), { target: { value: '25.00' } });
   fireEvent.change(screen.getByLabelText(/Harvest or registration date/), { target: { value: '2026-10-15' } });
 }
 

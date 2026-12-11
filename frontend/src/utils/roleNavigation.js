@@ -6,7 +6,10 @@
 export const ROLE_NAVIGATION = Object.freeze({
   farmer: Object.freeze([
     { label: 'Dashboard', href: '#workspace-top' },
-    { label: 'Product batches and registration', href: '#role-panel' },
+    { label: 'My Batches', href: '#my-batches' },
+    { label: 'Shipment Tracking', href: '#shipment-tracking' },
+    { label: 'Incoming Payments', href: '#payments' },
+    { label: 'Account', href: '/account' },
     { label: 'Batch history', href: '#batch-history' },
     { label: 'Ledger', href: '#ledger' },
   ]),
@@ -19,6 +22,7 @@ export const ROLE_NAVIGATION = Object.freeze({
   retailer: Object.freeze([
     { label: 'Dashboard', href: '#workspace-top' },
     { label: 'Awaiting receipts and confirmation', href: '#role-panel' },
+    { label: 'Payments due and history', href: '#payments' },
     { label: 'Batch history', href: '#batch-history' },
     { label: 'Ledger', href: '#ledger' },
   ]),

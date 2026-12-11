@@ -8,6 +8,7 @@ Only events whose batch_id is the requested batch are returned. Batches are matc
 import sqlite3
 from typing import Any
 
+from app.models.payment import PAYMENT_COMPLETED_EVENT_TYPE, PAYMENT_EVENT_TYPES, PAYMENT_FAILED_EVENT_TYPE
 from app.models.receipt import RECEIPT_EVENT_TYPE
 from app.models.shipment import SHIPMENT_EVENT_TYPE
 from app.services.ledger_service import REGISTRATION_EVENT_TYPE
@@ -22,11 +23,20 @@ _HISTORY_LABELS = {
     REGISTRATION_EVENT_TYPE: "Registration",
     SHIPMENT_EVENT_TYPE: "Shipment",
     RECEIPT_EVENT_TYPE: "Receipt",
+    PAYMENT_COMPLETED_EVENT_TYPE: "Payment (simulated)",
+    PAYMENT_FAILED_EVENT_TYPE: "Payment attempt (simulated, failed)",
 }
 
 
-def batch_history(conn: sqlite3.Connection, batch_code: str) -> dict[str, Any] | None:
-    """The batch and its chronological event history, or None if no batch has this ID."""
+def batch_history(
+    conn: sqlite3.Connection, batch_code: str, *, include_payments: bool = False
+) -> dict[str, Any] | None:
+    """The batch and its chronological event history, or None if no batch has this ID.
+
+    Payment events are included only when include_payments is True. The public consumer view does not
+    set it, so payments never appear there (BPT-113). Authenticated history requests opt in.
+    """
+    event_types = SUPPORTED_HISTORY_EVENT_TYPES + (PAYMENT_EVENT_TYPES if include_payments else ())
     batch = conn.execute(
         "SELECT id, batch_code, product_name, origin, current_status FROM product_batches WHERE batch_code = ?",
         (batch_code,),
@@ -34,7 +44,7 @@ def batch_history(conn: sqlite3.Connection, batch_code: str) -> dict[str, Any] |
     if batch is None:
         return None
 
-    placeholders = ", ".join("?" for _ in SUPPORTED_HISTORY_EVENT_TYPES)
+    placeholders = ", ".join("?" for _ in event_types)
     rows = conn.execute(
         f"""
         SELECT e.id AS event_id, e.event_type, e.actor_role, e.status, e.note,
@@ -44,7 +54,7 @@ def batch_history(conn: sqlite3.Connection, batch_code: str) -> dict[str, Any] |
         WHERE e.batch_id = ? AND e.event_type IN ({placeholders})
         ORDER BY e.event_timestamp ASC, e.id ASC
         """,
-        (batch["id"], *SUPPORTED_HISTORY_EVENT_TYPES),
+        (batch["id"], *event_types),
     ).fetchall()
 
     events = [

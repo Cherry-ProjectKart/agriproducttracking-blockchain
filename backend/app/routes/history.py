@@ -23,7 +23,8 @@ history_bp = Blueprint("history", __name__)
 def batch_history_route(batch_code: str):
     if not is_valid_batch_id(batch_code):
         raise ApiError(400, "Batch ID must look like PB-XXXX-XXXX.")
-    history = batch_history(get_db(), batch_code)
+    # Signed-in users see simulated payment milestones here; the public tracking view never does (BPT-113).
+    history = batch_history(get_db(), batch_code, include_payments=True)
     if history is None:
         raise ApiError(404, "Batch not found.")
     return jsonify(history), 200

@@ -24,6 +24,7 @@ FARMER_BATCH = {
     "unit": "crates",
     "origin": "Demo Orchard Cooperative",
     "harvest_date": "2026-10-03",
+    "unit_price": "25.00",
 }
 
 

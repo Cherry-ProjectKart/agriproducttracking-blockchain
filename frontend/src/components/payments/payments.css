@@ -1,0 +1,100 @@
+/* Payment panels (BPT-113). Layout uses the app's existing classes; this file only adds the payment-specific parts. */
+
+.payments__notice {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin: 0 0 1rem;
+}
+
+.payments__warning {
+  margin: 0 0 0.75rem;
+}
+
+.payments__reason {
+  display: block;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+.payments__facts {
+  display: grid;
+  gap: 0.5rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0.75rem 0;
+}
+
+.payments__facts > div {
+  min-width: 0;
+}
+
+.payments__facts dt {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.payments__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.payments__confirm {
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+}
+
+.payments__result {
+  margin-bottom: 1.5rem;
+}
+
+.payment-status {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.125rem 0.625rem;
+  white-space: nowrap;
+}
+
+.payment-status--paid {
+  color: #0f5132;
+}
+
+.payment-status--failed {
+  color: #842029;
+}
+
+.payment-status--due {
+  color: #084298;
+}
+
+.payment-status--unavailable,
+.payment-status--price_not_set {
+  color: #664d03;
+}
+
+.payment-status--pending {
+  color: #41464b;
+}
+
+.payment-status--payment_due {
+  color: #084298;
+}
+
+.payment-status--payment_failed {
+  color: #842029;
+}
+
+.payment-status--payment_not_due {
+  color: #41464b;
+}
+
+.payment-status--price_not_set {
+  color: #664d03;
+}
+
+.payments__summary {
+  margin-bottom: 1.5rem;
+}
