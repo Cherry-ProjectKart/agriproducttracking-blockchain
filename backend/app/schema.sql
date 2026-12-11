@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS product_batches (
     unit           TEXT    NOT NULL CHECK (length(trim(unit)) > 0),
     origin         TEXT    NOT NULL CHECK (length(trim(origin)) > 0),
     harvest_date   TEXT    NOT NULL,
+    -- Agreed selling price per unit, in whole paise (BPT-113). NULL for batches registered before
+    -- pricing existed: those are never given an invented price and cannot be paid.
+    unit_price_paise INTEGER CHECK (unit_price_paise IS NULL OR (unit_price_paise > 0 AND unit_price_paise <= 100000000)),
     current_status TEXT    NOT NULL DEFAULT 'CREATED',
     created_by     INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
     created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -86,3 +89,38 @@ CREATE TABLE IF NOT EXISTS ledger_blocks (
     block_hash    TEXT    NOT NULL UNIQUE CHECK (length(block_hash) > 0),
     event_id      INTEGER REFERENCES supply_chain_events (id) ON DELETE RESTRICT
 );
+
+-- Simulated payment attempts (BPT-113). No real money moves; simulated_reference is a local identifier.
+-- Each attempt is one row. Only one row per batch may be PAID (partial unique index below), and every
+-- request carries its own idempotency_key, so a repeated request cannot create a second payment.
+-- A PAID row always has a reference, a completion time and a ledger event; a FAILED row has a reason.
+-- Amounts are integer paise. total_paise is computed on the server from the persisted batch.
+CREATE TABLE IF NOT EXISTS payments (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id            INTEGER NOT NULL REFERENCES product_batches (id) ON DELETE RESTRICT,
+    recipient_id        INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    payer_id            INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    quantity            REAL    NOT NULL CHECK (quantity > 0),
+    unit                TEXT    NOT NULL CHECK (length(trim(unit)) > 0),
+    unit_price_paise    INTEGER NOT NULL CHECK (unit_price_paise > 0),
+    total_paise         INTEGER NOT NULL CHECK (total_paise > 0),
+    currency            TEXT    NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+    status              TEXT    NOT NULL CHECK (status IN ('PENDING', 'PAID', 'FAILED')),
+    simulated_reference TEXT    UNIQUE CHECK (simulated_reference IS NULL OR length(trim(simulated_reference)) > 0),
+    idempotency_key     TEXT    NOT NULL UNIQUE CHECK (length(trim(idempotency_key)) > 0),
+    failure_reason      TEXT,
+    event_id            INTEGER REFERENCES supply_chain_events (id) ON DELETE RESTRICT,
+    created_at          TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    completed_at        TEXT,
+    CHECK (
+        (status = 'PAID' AND simulated_reference IS NOT NULL AND completed_at IS NOT NULL AND event_id IS NOT NULL AND failure_reason IS NULL)
+        OR (status = 'FAILED' AND failure_reason IS NOT NULL AND simulated_reference IS NULL AND completed_at IS NULL)
+        OR (status = 'PENDING' AND simulated_reference IS NULL AND completed_at IS NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_paid_per_batch
+    ON payments (batch_id) WHERE status = 'PAID';
+CREATE INDEX IF NOT EXISTS idx_payments_payer_time ON payments (payer_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_payments_recipient_time ON payments (recipient_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_payments_batch ON payments (batch_id);

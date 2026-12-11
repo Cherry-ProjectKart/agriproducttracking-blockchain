@@ -17,9 +17,9 @@ vi.mock('../components/history/BatchHistoryPanel.jsx', () => ({ default: () => <
 vi.mock('../components/history/LedgerVerificationPanel.jsx', () => ({ default: () => <p>verification</p> }));
 
 const WORKSPACES = {
-  farmer: { label: 'Farmer', links: ['Dashboard', 'Product batches and registration', 'Batch history', 'Ledger'] },
+  farmer: { label: 'Farmer', links: ['Dashboard', 'Product batches and registration', 'Incoming payments', 'Batch history', 'Ledger'] },
   distributor: { label: 'Distributor', links: ['Dashboard', 'Eligible batches and shipment updates', 'Batch history', 'Ledger'] },
-  retailer: { label: 'Retailer', links: ['Dashboard', 'Awaiting receipts and confirmation', 'Batch history', 'Ledger'] },
+  retailer: { label: 'Retailer', links: ['Dashboard', 'Awaiting receipts and confirmation', 'Payments due and history', 'Batch history', 'Ledger'] },
 };
 
 function renderWorkspace(role) {

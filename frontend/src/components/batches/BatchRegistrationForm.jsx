@@ -2,8 +2,17 @@ import { useState } from 'react';
 import { ApiError } from '../../services/apiClient.js';
 import { createBatch as createBatchRequest, createSubmissionKey } from '../../services/batchService.js';
 import { BATCH_LIMITS, EMPTY_BATCH_FORM, buildBatchPayload, validateBatchForm } from '../../utils/batchValidation.js';
+import { batchTotalPaise, formatInr, parseRupeesToPaise } from '../../utils/money.js';
 
-const FIELD_ORDER = ['productName', 'description', 'quantity', 'unit', 'origin', 'harvestDate'];
+/** Live batch value shown before registration: quantity x price, in exact paise. Empty until both are valid. */
+function batchValueText(values) {
+  const price = parseRupeesToPaise(values.unitPrice);
+  if (price.error || !values.quantity.trim()) return null;
+  const total = batchTotalPaise(values.quantity, price.paise);
+  return total === null ? null : formatInr(total);
+}
+
+const FIELD_ORDER = ['productName', 'description', 'quantity', 'unit', 'unitPrice', 'origin', 'harvestDate'];
 
 // Suggestions only: the unit field still accepts any short text, as before.
 const UNIT_SUGGESTIONS = ['kg', 'g', 'tonnes', 'litres', 'crates', 'bags', 'boxes', 'pieces'];
@@ -157,6 +166,22 @@ export default function BatchRegistrationForm({ onRegistered, createBatch = crea
             ))}
           </datalist>
           {renderError('unit')}
+        </div>
+
+        <div className="form-field">
+          <label htmlFor={fieldId('unitPrice')}>
+            Price per unit (₹) <span className="required-mark" aria-hidden="true">*</span>
+          </label>
+          <input type="text" inputMode="decimal" placeholder="for example 25 or 25.50" autoComplete="off" {...fieldProps('unitPrice')} />
+          {renderError('unitPrice')}
+        </div>
+
+        <div className="form-field form-field--wide">
+          <p className="batch-form__total" aria-live="polite" data-testid="batch-value">
+            {batchValueText(values)
+              ? `Batch value: ${batchValueText(values)} (quantity × price per unit)`
+              : 'Enter a quantity and a price per unit to see the batch value.'}
+          </p>
         </div>
 
         <div className="form-field">

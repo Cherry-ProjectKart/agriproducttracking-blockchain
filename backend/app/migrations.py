@@ -167,3 +167,20 @@ def ensure_user_account_columns(conn: sqlite3.Connection) -> list[str]:
             added.append(name)
     conn.commit()
     return added
+
+
+def ensure_batch_price_column(conn: sqlite3.Connection) -> bool:
+    """Add product_batches.unit_price_paise to databases created before pricing (BPT-113).
+
+    The column is nullable and existing rows keep NULL. An existing batch is never given an invented
+    price, so it stays unpayable until a price exists. Safe to run repeatedly. Returns True when added.
+    """
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(product_batches)")}
+    if "unit_price_paise" in columns:
+        return False
+    conn.execute(
+        "ALTER TABLE product_batches ADD COLUMN unit_price_paise INTEGER "
+        "CHECK (unit_price_paise IS NULL OR (unit_price_paise > 0 AND unit_price_paise <= 100000000))"
+    )
+    conn.commit()
+    return True

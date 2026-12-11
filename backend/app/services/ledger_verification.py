@@ -25,6 +25,7 @@ import re
 import sqlite3
 from typing import Any
 
+from app.models.payment import PAYMENT_EVENT_TYPES
 from app.services.ledger_service import (
     GENESIS_EVENT_DATA,
     GENESIS_INDEX,
@@ -35,7 +36,13 @@ from app.services.ledger_service import (
     utc_timestamp,
 )
 
-SUPPORTED_EVENT_TYPES = ("PRODUCT_REGISTERED", "SHIPMENT_UPDATED", "RECEIPT_CONFIRMED")
+SUPPORTED_EVENT_TYPES = (
+    "PRODUCT_REGISTERED",
+    "SHIPMENT_UPDATED",
+    "RECEIPT_CONFIRMED",
+    "PAYMENT_COMPLETED",
+    "PAYMENT_FAILED",
+)
 
 CHECK_NAMES = {
     "genesis": "Genesis block",
@@ -171,8 +178,9 @@ def _verify(conn: sqlite3.Connection) -> dict[str, Any]:
         else:
             first_block_for_event[event_id] = row["block_index"]
     covered_events = set(first_block_for_event)
+    placeholders = ", ".join("?" for _ in SUPPORTED_EVENT_TYPES)
     for event in conn.execute(
-        "SELECT id, event_type FROM supply_chain_events WHERE event_type IN (?, ?, ?) ORDER BY id",
+        f"SELECT id, event_type FROM supply_chain_events WHERE event_type IN ({placeholders}) ORDER BY id",
         SUPPORTED_EVENT_TYPES,
     ).fetchall():
         if event["id"] not in covered_events:
@@ -203,7 +211,8 @@ def _check_event_reference(conn: sqlite3.Connection, block: sqlite3.Row, data: d
     event = conn.execute(
         """
         SELECT e.id, e.event_type, e.status, e.note, e.event_timestamp, e.actor_role,
-               b.batch_code, b.product_name, b.quantity, b.unit, b.origin, b.harvest_date
+               b.batch_code, b.product_name, b.quantity, b.unit, b.origin, b.harvest_date,
+               b.unit_price_paise
         FROM supply_chain_events e
         LEFT JOIN product_batches b ON b.id = e.batch_id
         WHERE e.id = ?
@@ -230,10 +239,42 @@ def _check_event_reference(conn: sqlite3.Connection, block: sqlite3.Row, data: d
                 f"The block's {key} {data[key]!r} does not match the stored {key} {event[key]!r} of event {event_id}.",
             )
     if event["event_type"] == "PRODUCT_REGISTERED":
-        for key in ("product_name", "quantity", "unit", "origin", "harvest_date"):
+        for key in ("product_name", "quantity", "unit", "origin", "harvest_date", "unit_price_paise"):
             if key in data and data[key] != event[key]:
                 fail(
                     index,
                     "event_consistency",
                     f"The block's {key} {data[key]!r} does not match the batch of event {event_id} ({event[key]!r}).",
                 )
+    if event["event_type"] in PAYMENT_EVENT_TYPES:
+        _check_payment_reference(conn, index, event, data, fail)
+
+
+def _check_payment_reference(conn: sqlite3.Connection, index: int, event: sqlite3.Row, data: dict[str, Any], fail) -> None:
+    """A payment block must describe the payment row it is linked to (BPT-113). Read-only."""
+    payment = conn.execute(
+        """
+        SELECT p.id, p.status, p.total_paise, p.currency, p.simulated_reference, p.failure_reason
+        FROM payments p
+        WHERE p.event_id = ?
+        """,
+        (event["id"],),
+    ).fetchone()
+    if payment is None:
+        fail(index, "event_consistency", f"Payment event {event['id']} has no payment record.")
+        return
+    expected = {
+        "payment_id": payment["id"],
+        "amount_paise": payment["total_paise"],
+        "currency": payment["currency"],
+        "status": "Paid" if payment["status"] == "PAID" else "Payment failed",
+    }
+    if payment["simulated_reference"] is not None:
+        expected["simulated_reference"] = payment["simulated_reference"]
+    for key, value in expected.items():
+        if key in data and data[key] != value:
+            fail(
+                index,
+                "event_consistency",
+                f"The block's {key} {data[key]!r} does not match payment {payment['id']} ({value!r}).",
+            )

@@ -196,6 +196,7 @@ def _batch_of_demo_farmer(client):
             "unit": "kg",
             "origin": "Hill Farm",
             "harvest_date": "2026-10-01",
+            "unit_price": "25.00",
         },
         headers={"Idempotency-Key": "owner-batch-0001"},
     )

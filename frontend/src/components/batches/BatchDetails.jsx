@@ -1,5 +1,6 @@
 import { formatQuantity, formatTimestamp } from './batchFormatters.js';
 import BatchQrCode from './BatchQrCode.jsx';
+import { formatInr } from '../../utils/money.js';
 
 /** Summary of one registered batch: its ID, product details, and QR code. */
 export default function BatchDetails({ batch, headingId = 'batch-details-heading' }) {
@@ -22,6 +23,16 @@ export default function BatchDetails({ batch, headingId = 'batch-details-heading
         <div>
           <dt>Quantity</dt>
           <dd>{formatQuantity(batch.quantity, batch.unit)}</dd>
+        </div>
+        <div>
+          <dt>Price per unit</dt>
+          <dd>
+            {batch.unit_price_paise == null ? 'Price not set' : `${formatInr(batch.unit_price_paise)} per ${batch.unit}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Batch value</dt>
+          <dd>{batch.total_value_paise == null ? 'Price not set' : formatInr(batch.total_value_paise)}</dd>
         </div>
         <div>
           <dt>Origin or farm location</dt>

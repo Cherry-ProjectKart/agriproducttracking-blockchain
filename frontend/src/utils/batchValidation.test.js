@@ -6,6 +6,7 @@ const VALID = {
   description: 'Long-grain rice.',
   quantity: '250',
   unit: 'kg',
+  unitPrice: '25.00',
   origin: 'Green Valley Farm',
   harvestDate: '2026-10-15',
 };
@@ -19,7 +20,7 @@ describe('validateBatchForm', () => {
     const errors = validateBatchForm(EMPTY_BATCH_FORM);
 
     expect(Object.keys(errors).sort()).toEqual(
-      ['harvestDate', 'origin', 'productName', 'quantity', 'unit'].sort(),
+      ['harvestDate', 'origin', 'productName', 'quantity', 'unit', 'unitPrice'].sort(),
     );
     expect(errors.productName).toBe('Product name is required.');
     expect(errors.quantity).toBe('Quantity is required.');
@@ -85,6 +86,7 @@ describe('buildBatchPayload', () => {
       description: null,
       quantity: 12.5,
       unit: 'kg',
+      unit_price: '25.00',
       origin: 'Green Valley Farm',
       harvest_date: '2026-10-15',
     });

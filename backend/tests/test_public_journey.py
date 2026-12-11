@@ -14,6 +14,7 @@ VALID = {
     "unit": "kg",
     "origin": "Green Valley Farm",
     "harvest_date": "2026-10-15",
+    "unit_price": "25.00",
 }
 TABLES = ("users", "product_batches", "supply_chain_events", "ledger_blocks")
 PRIVATE_FRAGMENTS = ("password", "username", "user_id", "created_by", "session", "display_name", "password_hash")

@@ -19,6 +19,7 @@ VALID_BATCH = {
     "unit": "kg",
     "origin": "Green Valley Farm",
     "harvest_date": "2026-10-15",
+    "unit_price": "25.00",
 }
 PUBLIC_BATCH_KEYS = {"batch_id", "product_name", "origin", "current_status", "description", "quantity", "unit", "harvest_date"}
 PUBLIC_EVENT_KEYS = {"event_type", "label", "actor_role", "status", "note", "timestamp", "ledger_block_index"}

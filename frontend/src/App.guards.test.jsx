@@ -227,7 +227,7 @@ describe('role-specific navigation', () => {
     for (const other of Object.keys(ACTIONS).filter((key) => key !== role)) {
       expect(nav.textContent).not.toContain(`${other[0].toUpperCase()}${other.slice(1)} workspace`);
     }
-    expect(nav.querySelectorAll('a').length).toBe(4);
+    expect(nav.querySelectorAll('a').length).toBe(role === 'distributor' ? 4 : 5);
   });
 
   it('a farmer never sees receipt or shipment links', async () => {

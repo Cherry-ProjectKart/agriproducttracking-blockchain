@@ -9,6 +9,7 @@ from flask import Flask, current_app, g
 from app.migrations import (
     backfill_batch_ids,
     complete_product_batches_upgrade,
+    ensure_batch_price_column,
     ensure_event_request_key,
     ensure_ledger_event_reference,
     ensure_user_account_columns,
@@ -19,7 +20,7 @@ from app.services.access_service import seed_demo_users
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
-EXPECTED_TABLES = ("users", "product_batches", "supply_chain_events", "ledger_blocks")
+EXPECTED_TABLES = ("users", "product_batches", "supply_chain_events", "ledger_blocks", "payments")
 
 
 def connect(database_path: str) -> sqlite3.Connection:
@@ -60,6 +61,7 @@ def init_db(database_path: str, demo_passwords: Mapping[str, str] | None = None)
         backfill_batch_ids(conn)
         ensure_ledger_event_reference(conn)
         ensure_event_request_key(conn)
+        ensure_batch_price_column(conn)
         ensure_genesis(conn)
         conn.commit()
         backfill_registration_ledger(conn)

@@ -24,6 +24,7 @@ from app.models.batch import (
     REGISTRATION_EVENT_TYPE,
     UNIT_MAX_LENGTH,
 )
+from app.services import money
 from app.services.ledger_service import append_block, registration_event_data, utc_timestamp
 from app.services.batch_identifiers import (
     MAX_ID_ATTEMPTS,
@@ -38,7 +39,7 @@ _NUMBER_PATTERN = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 
 _BATCH_COLUMNS = (
     "id, batch_code, product_name, description, quantity, unit, origin, harvest_date, "
-    "current_status, created_at"
+    "unit_price_paise, current_status, created_at"
 )
 
 
@@ -137,10 +138,28 @@ def validate_batch_input(payload: dict[str, Any]) -> dict[str, Any]:
         "unit": _required_text(payload.get("unit"), "unit", "Unit", UNIT_MAX_LENGTH, details),
         "origin": _required_text(payload.get("origin"), "origin", "Origin or farm location", ORIGIN_MAX_LENGTH, details),
         "harvest_date": _harvest_date(payload.get("harvest_date"), details),
+        "unit_price_paise": _unit_price_paise(payload.get("unit_price"), details),
     }
     if details:
         raise BatchValidationError(details)
+    # The batch total must be a whole number of paise, or it cannot be settled exactly (BPT-113).
+    try:
+        money.total_paise(clean["quantity"], clean["unit_price_paise"])
+    except money.MoneyError as exc:
+        raise BatchValidationError({"unit_price": str(exc)}) from exc
     return clean
+
+
+def _unit_price_paise(value: object, details: dict[str, str]) -> int | None:
+    """Agreed price per unit, as text in rupees, converted to integer paise. Required for new batches (BPT-113)."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        details["unit_price"] = "Price per unit is required."
+        return None
+    try:
+        return money.parse_unit_price_paise(value)
+    except money.MoneyError as exc:
+        details["unit_price"] = str(exc)
+        return None
 
 
 def _to_response(row: sqlite3.Row) -> dict[str, Any]:
@@ -153,9 +172,18 @@ def _to_response(row: sqlite3.Row) -> dict[str, Any]:
         "unit": row["unit"],
         "origin": row["origin"],
         "harvest_date": row["harvest_date"],
+        "unit_price_paise": row["unit_price_paise"],
+        "total_value_paise": _total_value_paise(row["quantity"], row["unit_price_paise"]),
         "current_status": row["current_status"],
         "created_at": row["created_at"],
     }
+
+
+def _total_value_paise(quantity: float, unit_price_paise: int | None) -> int | None:
+    """Quantity x agreed price in paise, or None for a batch without a price (never estimated)."""
+    if unit_price_paise is None:
+        return None
+    return money.total_paise(quantity, unit_price_paise)
 
 
 def _find_by_submission_key(conn: sqlite3.Connection, submission_key: str) -> sqlite3.Row | None:
@@ -173,6 +201,7 @@ def _matches_submission(row: sqlite3.Row, farmer_id: int, clean: dict[str, Any])
         and row["unit"] == clean["unit"]
         and row["origin"] == clean["origin"]
         and row["harvest_date"] == clean["harvest_date"]
+        and row["unit_price_paise"] == clean["unit_price_paise"]
     )
 
 
@@ -210,8 +239,8 @@ def register_batch(
                 """
                 INSERT INTO product_batches
                     (batch_code, client_request_id, product_name, description, quantity, unit,
-                     origin, harvest_date, current_status, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     origin, harvest_date, unit_price_paise, current_status, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     batch_code,
@@ -222,6 +251,7 @@ def register_batch(
                     clean["unit"],
                     clean["origin"],
                     clean["harvest_date"],
+                    clean["unit_price_paise"],
                     REGISTERED_STATUS,
                     farmer_id,
                 ),
@@ -301,7 +331,7 @@ def get_batch_by_batch_id(conn: sqlite3.Connection, farmer_id: int, batch_code: 
 
 
 # Fields that are recorded in the registration ledger event and so cannot change after registration (BPT-105).
-LEDGER_RECORDED_FIELDS = ("product_name", "quantity", "unit", "origin", "harvest_date")
+LEDGER_RECORDED_FIELDS = ("product_name", "quantity", "unit", "origin", "harvest_date", "unit_price", "unit_price_paise")
 # The only field the farmer may change after registration. It is not part of any ledger event or
 # public tracking response, so changing it cannot rewrite tracking history.
 EDITABLE_BATCH_FIELDS = ("description",)

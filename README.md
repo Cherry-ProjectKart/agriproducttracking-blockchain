@@ -1069,6 +1069,40 @@ Errors under `/api/*` are returned as JSON: `{"error": {"code", "name", "message
 
 Never commit real `.env` files, virtual environments, `node_modules`, SQLite database files, build output or Python cache files.
 
+## Simulated farmer–retailer payment and settlement (BPT-113)
+
+> **All payment transactions in this project are simulated for academic demonstration. No actual funds are transferred.**
+> No payment provider, bank, UPI, card, wallet or cryptocurrency is connected. See [docs/PAYMENT_DEMO_GUIDE.md](docs/PAYMENT_DEMO_GUIDE.md) for the full walkthrough.
+
+- **Pricing:** a farmer records an agreed price per unit (in rupees) when registering a batch. It is stored as integer paise. The batch value (quantity × price) is shown before registration.
+- **Eligibility:** a batch can be paid only after a retailer has confirmed receipt, when it has a price and no successful payment already exists. Receipt does not pay automatically; the retailer chooses to pay.
+- **Settlement:** the server calculates the amount and the farmer recipient from the stored batch. A local simulated gateway records a reference such as `SIM-…`. Nothing leaves the machine.
+- **Ledger:** each successful payment adds a `PAYMENT_COMPLETED` event and block, written in the same transaction as the payment. A declined attempt adds `PAYMENT_FAILED` and is never shown as paid.
+- **Views:** the retailer sees *Payments due* and *Payment history*. The farmer sees *Incoming payments* with totals and a details view. The public tracking page never shows payments.
+
+### Payment API
+
+| Method and path | Role | Purpose |
+|---|---|---|
+| `GET /api/payments/due` | retailer | Received batches with their payment state (`DUE`, `PRICE_NOT_SET`, `PAID`) |
+| `POST /api/payments` | retailer | Pay one received batch. Body `{"batch_id": "PB-…"}`; `Idempotency-Key` header required. `201` paid, `200` replay, `402` declined (recorded as failed), `409` not payable or key reused |
+| `GET /api/payments/sent` | retailer | Payments this retailer initiated |
+| `GET /api/payments/received` | farmer | Payments for the farmer's batches, with totals |
+| `GET /api/payments/<id>` | farmer or retailer | One payment, only for its own payer or recipient (otherwise `404`) |
+
+The batch API now also returns `unit_price_paise` and `total_value_paise`. Registration requires `unit_price` (text in rupees, for example `"25.50"`). Batches created before this feature have no price and show "Price not set". Their price cannot be added later, and the agreed price of a registered batch cannot be changed.
+
+### Database changes
+
+- `product_batches.unit_price_paise` (nullable integer, paise). Added to existing databases by `app/migrations.py` (`ensure_batch_price_column`). Existing rows keep `NULL`.
+- New `payments` table: one row per attempt, with `status` (`PENDING`, `PAID`, `FAILED`), `total_paise`, `simulated_reference`, `idempotency_key` (unique) and a partial unique index so that only one `PAID` row can exist per batch.
+- Historical ledger blocks and events are not rewritten. Verified on a copy of a populated database: all historical blocks are identical after migration.
+
+### Limitations
+
+- Any signed-in retailer can pay a received batch, because receipt events record the retailer role but not which account confirmed. Payment follows the existing shared retailer access.
+- Demo passwords are stored as hashes only, and sign-in has no rate limit. These limitations predate this feature.
+
 ## Known limitations
 
 - Sign-in has no rate limit, CSRF token or password reset; see Security notes under Accounts, sign-in and demo access.
