@@ -78,3 +78,23 @@
 .payment-status--pending {
   color: #41464b;
 }
+
+.payment-status--payment_due {
+  color: #084298;
+}
+
+.payment-status--payment_failed {
+  color: #842029;
+}
+
+.payment-status--payment_not_due {
+  color: #41464b;
+}
+
+.payment-status--price_not_set {
+  color: #664d03;
+}
+
+.payments__summary {
+  margin-bottom: 1.5rem;
+}

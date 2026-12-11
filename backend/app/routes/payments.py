@@ -21,6 +21,7 @@ from app.errors import ApiError
 from app.models.payment import IDEMPOTENCY_KEY_PATTERN, PAYMENT_STATUS_FAILED
 from app.services.batch_identifiers import is_valid_batch_id
 from app.services.batch_service import farmer_exists
+from app.services.farmer_service import farmer_batches, farmer_summary
 from app.services.payment_gateway import SimulatedPaymentGateway
 from app.services.payment_service import (
     PaymentBatchNotFoundError,
@@ -126,7 +127,10 @@ def sent_payments():
 @require_role("farmer")
 def received_payments():
     farmer_id = _active_user_id("farmer")
-    return jsonify(list_received_by_farmer(get_db(), farmer_id)), 200
+    body = list_received_by_farmer(get_db(), farmer_id)
+    # Batch-level totals (value, received, awaiting) come from the same records and rule as the batch list (BPT-113).
+    body["batch_summary"] = farmer_summary(farmer_batches(get_db(), farmer_id))
+    return jsonify(body), 200
 
 
 @payments_bp.get("/payments/<int:payment_id>")

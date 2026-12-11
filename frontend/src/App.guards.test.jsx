@@ -214,7 +214,7 @@ describe('role-specific navigation', () => {
   });
 
   it.each([
-    ['farmer', 'Product batches and registration'],
+    ['farmer', 'My Batches'],
     ['distributor', 'Eligible batches and shipment updates'],
     ['retailer', 'Awaiting receipts and confirmation'],
   ])('a %s sees only its own section links', async (role, ownLink) => {
@@ -227,7 +227,7 @@ describe('role-specific navigation', () => {
     for (const other of Object.keys(ACTIONS).filter((key) => key !== role)) {
       expect(nav.textContent).not.toContain(`${other[0].toUpperCase()}${other.slice(1)} workspace`);
     }
-    expect(nav.querySelectorAll('a').length).toBe(role === 'distributor' ? 4 : 5);
+    expect(nav.querySelectorAll('a').length).toBe(role === 'distributor' ? 4 : role === 'farmer' ? 7 : 5);
   });
 
   it('a farmer never sees receipt or shipment links', async () => {
@@ -236,7 +236,8 @@ describe('role-specific navigation', () => {
     await screen.findByRole('heading', { name: 'Farmer workspace' });
 
     const nav = screen.getByRole('navigation', { name: /workspace sections/ });
-    expect(nav.textContent).not.toMatch(/receipt|shipment/i);
+    // Shipment Tracking is the farmer's read-only view of their own batches. Distributor and receipt actions stay hidden.
+    expect(nav.textContent).not.toMatch(/awaiting receipts|eligible batches|payments due/i);
   });
 
   it('signed-out visitors see no workspace navigation at all', async () => {

@@ -6,6 +6,9 @@ import BatchList from './BatchList.jsx';
 import BatchRegistrationForm from './BatchRegistrationForm.jsx';
 import WorkspaceSummary from '../WorkspaceSummary.jsx';
 import { formatTimestamp } from './batchFormatters.js';
+import usePeriodicRefresh from '../../hooks/usePeriodicRefresh.js';
+import { summarizeFarmerBatches } from '../../utils/farmerSummary.js';
+import { formatInr } from '../../utils/money.js';
 
 const LIST_ERROR = 'Could not load your batches. Make sure the backend is running.';
 
@@ -13,6 +16,24 @@ const LIST_ERROR = 'Could not load your batches. Make sure the backend is runnin
  * Farmer-only batch area: the registration form, the confirmation with the new batch ID and
  * QR code, and the list of the farmer's batches. Rendered only for the farmer role.
  */
+/** Summary tiles for the farmer, computed from the batch and payment records (BPT-113). */
+function batchSummaryItems(batches) {
+  const totals = summarizeFarmerBatches(batches);
+  return [
+    { label: 'Registered batches', value: totals.batchCount },
+    { label: 'Total batch value', value: formatInr(totals.totalBatchValuePaise) },
+    { label: 'Amount received', value: formatInr(totals.amountReceivedPaise) },
+    { label: 'Awaiting payment', value: formatInr(totals.awaitingPaymentPaise) },
+    { label: 'Paid batches', value: totals.paidBatchCount },
+    { label: 'Batches awaiting payment', value: totals.awaitingPaymentCount },
+    { label: 'Batches without a price', value: totals.priceNotSetCount },
+    {
+      label: 'Latest registration',
+      value: batches.length > 0 ? formatTimestamp(batches[0].created_at) : 'None yet',
+    },
+  ];
+}
+
 export default function FarmerBatchPanel({ onViewHistory = null }) {
   const [registered, setRegistered] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -35,6 +56,13 @@ export default function FarmerBatchPanel({ onViewHistory = null }) {
     return () => controller.abort();
   }, [loadBatches]);
 
+  // Quiet refresh: picks up shipment and payment records without blanking the list.
+  usePeriodicRefresh(() => {
+    fetchBatches()
+      .then((batches) => setList({ status: 'ready', batches }))
+      .catch(() => {});
+  }, 15000);
+
   // Replaces one batch in the list after a save, so the table and details show the saved description.
   function replaceBatch(updated) {
     setList((current) => ({
@@ -51,7 +79,7 @@ export default function FarmerBatchPanel({ onViewHistory = null }) {
   const selected = list.batches.find((batch) => batch.id === selectedId) ?? null;
 
   return (
-    <div className="farmer-batches">
+    <div className="farmer-batches" id="my-batches">
       <section className="workspace-card" aria-labelledby="register-batch-heading">
         <h2 id="register-batch-heading" className="dashboard__section-heading">
           Register a product batch
@@ -82,13 +110,7 @@ export default function FarmerBatchPanel({ onViewHistory = null }) {
         {list.status === 'ready' ? (
           <WorkspaceSummary
             label="Batch summary"
-            items={[
-              { label: 'Registered batches', value: list.batches.length },
-              {
-                label: 'Latest registration',
-                value: list.batches.length > 0 ? formatTimestamp(list.batches[0].created_at) : 'None yet',
-              },
-            ]}
+            items={batchSummaryItems(list.batches)}
           />
         ) : null}
         {list.status === 'ready' ? (

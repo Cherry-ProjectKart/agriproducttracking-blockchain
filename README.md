@@ -1089,6 +1089,9 @@ Never commit real `.env` files, virtual environments, `node_modules`, SQLite dat
 | `GET /api/payments/sent` | retailer | Payments this retailer initiated |
 | `GET /api/payments/received` | farmer | Payments for the farmer's batches, with totals |
 | `GET /api/payments/<id>` | farmer or retailer | One payment, only for its own payer or recipient (otherwise `404`) |
+| `GET /api/farmer/tracking` | farmer | Read-only shipment and payment timeline for the farmer's own batches, with summary totals. Timestamps come only from recorded events |
+
+Batch responses also carry a `payment` object with one shared status: `PRICE_NOT_SET`, `PAYMENT_NOT_DUE`, `PAYMENT_DUE`, `PAYMENT_FAILED` or `PAID`. The retailer and farmer views use the same rule, so they cannot disagree.
 
 The batch API now also returns `unit_price_paise` and `total_value_paise`. Registration requires `unit_price` (text in rupees, for example `"25.50"`). Batches created before this feature have no price and show "Price not set". Their price cannot be added later, and the agreed price of a registered batch cannot be changed.
 

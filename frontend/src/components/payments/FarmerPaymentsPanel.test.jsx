@@ -73,7 +73,7 @@ describe('FarmerPaymentsPanel', () => {
     expect(within(row).getByText('₹25.00 per kg')).toBeTruthy();
     expect(within(row).getByText('₹2,500.00')).toBeTruthy();
     expect(within(row).getByText('SIM-ABCDEF0123456789')).toBeTruthy();
-    expect(within(row).getByText('Paid (simulated)')).toBeTruthy();
+    expect(within(row).getByText('Paid')).toBeTruthy();
   });
 
   it('shows an empty state when no payments have been received', async () => {
@@ -108,5 +108,33 @@ describe('FarmerPaymentsPanel', () => {
     render(<FarmerPaymentsPanel />);
     expect(await screen.findByText('Could not load incoming payments. Make sure the backend is running.')).toBeTruthy();
     expect(screen.queryByTestId('total-received')).toBeNull();
+  });
+});
+
+describe('FarmerPaymentsPanel batch totals', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('shows total batch value, amount received and amount awaiting payment from the server summary', async () => {
+    fetchReceivedPayments.mockResolvedValue({
+      summary: SUMMARY,
+      payments: [PAYMENT],
+      batch_summary: {
+        total_batch_value_paise: 1306250,
+        amount_received_paise: 250000,
+        awaiting_payment_paise: 1056250,
+        paid_batch_count: 1,
+        awaiting_payment_count: 1,
+      },
+    });
+    render(<FarmerPaymentsPanel />);
+
+    expect((await screen.findByTestId('batch-total-value')).textContent).toBe('₹13,062.50');
+    expect(screen.getByTestId('batch-amount-received').textContent).toBe('₹2,500.00');
+    expect(screen.getByTestId('batch-amount-awaiting').textContent).toBe('₹10,562.50');
+    expect(screen.getByTestId('batch-paid-count').textContent).toBe('1');
+    expect(screen.getByTestId('batch-awaiting-count').textContent).toBe('1');
   });
 });

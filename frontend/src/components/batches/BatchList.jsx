@@ -1,4 +1,5 @@
 import { formatQuantity, formatTimestamp } from './batchFormatters.js';
+import { PaymentStatusPill } from '../payments/paymentDisplay.jsx';
 
 /** The farmer's registered batches, newest first. Each row can be opened to show its QR code. */
 export default function BatchList({ batches, selectedId = null, onSelect, onViewHistory = null }) {
@@ -18,6 +19,7 @@ export default function BatchList({ batches, selectedId = null, onSelect, onView
             <th scope="col">Origin</th>
             <th scope="col">Harvest date</th>
             <th scope="col">Status</th>
+            <th scope="col">Payment</th>
             <th scope="col">Registered</th>
             <th scope="col">
               <span className="visually-hidden">Actions</span>
@@ -35,6 +37,7 @@ export default function BatchList({ batches, selectedId = null, onSelect, onView
               <td>{batch.origin}</td>
               <td>{batch.harvest_date}</td>
               <td>{batch.current_status}</td>
+              <td>{batch.payment ? <PaymentStatusPill status={batch.payment.status} /> : null}</td>
               <td>{formatTimestamp(batch.created_at)}</td>
               <td>
                 {onViewHistory ? (

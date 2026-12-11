@@ -151,7 +151,7 @@ def test_payment_is_available_after_receipt_and_is_listed_as_due(client):
     batch = _received_batch(client)
     _sign_in_as(client, "retailer")
     due = {item["batch_id"]: item for item in client.get("/api/payments/due").get_json()["batches"]}
-    assert due[batch["batch_id"]]["payment_state"] == "DUE"
+    assert due[batch["batch_id"]]["payment_state"] == "PAYMENT_DUE"
     assert due[batch["batch_id"]]["total_paise"] == EXPECTED_TOTAL_PAISE
 
 

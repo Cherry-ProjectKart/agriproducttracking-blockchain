@@ -23,7 +23,7 @@ const DUE = {
   total_paise: 250000,
   received_at: '2026-11-27T10:00:00.000Z',
   paid_payment_id: null,
-  payment_state: 'DUE',
+  payment_state: 'PAYMENT_DUE',
   can_pay: true,
   unavailable_reason: null,
 };
@@ -150,7 +150,7 @@ describe('RetailerPaymentsPanel', () => {
     const success = await screen.findByTestId('payment-success');
     expect(within(success).getByText('SIM-ABCDEF0123456789')).toBeTruthy();
     expect(within(success).getByText('₹2,500.00')).toBeTruthy();
-    expect(within(success).getByText('Paid (simulated)')).toBeTruthy();
+    expect(within(success).getByText('Paid')).toBeTruthy();
     expect(await screen.findByText('No payments are due. Batches appear here once you have received them.')).toBeTruthy();
   });
 

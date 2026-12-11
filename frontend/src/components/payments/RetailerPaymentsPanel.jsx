@@ -207,7 +207,7 @@ export default function RetailerPaymentsPanel() {
                   <td>{batch.total_paise == null ? '—' : formatInr(batch.total_paise)}</td>
                   <td>{batch.received_at ? formatTimestamp(batch.received_at) : '—'}</td>
                   <td>
-                    {batch.can_pay ? <PaymentStatusPill status="DUE" /> : <PaymentStatusPill status="UNAVAILABLE" />}
+                    <PaymentStatusPill status={batch.payment_state} />
                     {batch.unavailable_reason ? <span className="payments__reason">{batch.unavailable_reason}</span> : null}
                   </td>
                   <td>

@@ -60,7 +60,7 @@ def test_product_to_simulated_payment_journey(client, db_path):
     _as(client, "retailer")
     assert client.post("/api/receipts", json={"batch_id": batch_id}, headers={"Idempotency-Key": _key()}).status_code == 201
     due = {item["batch_id"]: item for item in client.get("/api/payments/due").get_json()["batches"]}
-    assert due[batch_id]["payment_state"] == "DUE"
+    assert due[batch_id]["payment_state"] == "PAYMENT_DUE"
 
     # 7-8. Payment summary: the server-calculated total and the farmer recipient shown to the retailer.
     assert due[batch_id]["total_paise"] == 250000

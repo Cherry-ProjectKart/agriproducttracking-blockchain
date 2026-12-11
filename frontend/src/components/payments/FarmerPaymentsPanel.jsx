@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import usePeriodicRefresh from '../../hooks/usePeriodicRefresh.js';
 import { fetchPaymentDetail, fetchReceivedPayments } from '../../services/paymentService.js';
 import { formatInr } from '../../utils/money.js';
 import { formatQuantity, formatTimestamp } from '../batches/batchFormatters.js';
@@ -25,6 +26,13 @@ export default function FarmerPaymentsPanel() {
       });
     return () => controller.abort();
   }, []);
+
+  // Quiet refresh: new payments appear without blanking the panel (BPT-113 defect fix).
+  usePeriodicRefresh(() => {
+    fetchReceivedPayments()
+      .then((data) => setState({ status: 'ready', data }))
+      .catch(() => {});
+  }, 15000);
 
   async function viewDetail(payment) {
     setDetail({ status: 'loading', payment: null });
@@ -60,9 +68,33 @@ export default function FarmerPaymentsPanel() {
 }
 
 function IncomingPayments({ data, onViewDetail }) {
-  const { summary, payments } = data;
+  const { summary, payments, batch_summary: batchSummary } = data;
   return (
     <>
+      {batchSummary ? (
+        <dl className="payments__facts payments__summary" aria-label="Batch totals">
+          <div>
+            <dt>Total batch value</dt>
+            <dd data-testid="batch-total-value">{formatInr(batchSummary.total_batch_value_paise)}</dd>
+          </div>
+          <div>
+            <dt>Total amount successfully received</dt>
+            <dd data-testid="batch-amount-received">{formatInr(batchSummary.amount_received_paise)}</dd>
+          </div>
+          <div>
+            <dt>Total amount awaiting payment</dt>
+            <dd data-testid="batch-amount-awaiting">{formatInr(batchSummary.awaiting_payment_paise)}</dd>
+          </div>
+          <div>
+            <dt>Paid batches</dt>
+            <dd data-testid="batch-paid-count">{batchSummary.paid_batch_count}</dd>
+          </div>
+          <div>
+            <dt>Batches awaiting payment</dt>
+            <dd data-testid="batch-awaiting-count">{batchSummary.awaiting_payment_count}</dd>
+          </div>
+        </dl>
+      ) : null}
       <dl className="payments__facts" aria-label="Payment totals">
         <div>
           <dt>Total simulated amount received</dt>

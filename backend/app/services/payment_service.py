@@ -39,6 +39,7 @@ from app.models.receipt import RECEIVED_STATUS
 from app.services import money
 from app.services.ledger_service import append_block, payment_event_data, utc_timestamp
 from app.services.payment_gateway import PaymentGatewayError
+from app.services.payment_status import PRICE_NOT_SET as PAYMENT_PRICE_NOT_SET_CODE
 
 PRICE_NOT_SET_MESSAGE = "Payment unavailable — price not set"
 
@@ -126,24 +127,20 @@ def _batch_for_payment(conn: sqlite3.Connection, batch_code: str) -> sqlite3.Row
     ).fetchone()
 
 
-def batch_payment_state(batch: sqlite3.Row | dict[str, Any], paid: bool) -> dict[str, Any]:
-    """Whether a received batch can be paid, and why not if it cannot. Used for the retailer list."""
-    if paid:
-        return {"payment_state": "PAID", "can_pay": False, "unavailable_reason": None}
-    if batch["unit_price_paise"] is None:
-        return {"payment_state": PAYMENT_PRICE_NOT_SET, "can_pay": False, "unavailable_reason": PRICE_NOT_SET_MESSAGE}
-    return {"payment_state": PAYMENT_DUE, "can_pay": True, "unavailable_reason": None}
-
-
 def list_due_for_retailer(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Every received batch with its payment state. Shared across retailers, as receipt lists are (BPT-113)."""
+    """Every received batch with its payment status (BPT-113 fix).
+
+    The status comes from app/services/payment_status.py through farmer_service.enrich_batches, the same rule
+    the farmer views use. Shared across retailers, as receipt lists are.
+    """
+    from app.services.farmer_service import enrich_batches  # local import: farmer_service reads payments too
+
     rows = conn.execute(
         """
         SELECT b.id, b.batch_code, b.product_name, b.quantity, b.unit, b.unit_price_paise,
                b.current_status, farmer.display_name AS farmer_name,
                (SELECT MAX(e.event_timestamp) FROM supply_chain_events e
-                WHERE e.batch_id = b.id AND e.event_type = 'RECEIPT_CONFIRMED') AS received_at,
-               (SELECT p.id FROM payments p WHERE p.batch_id = b.id AND p.status = 'PAID') AS paid_payment_id
+                WHERE e.batch_id = b.id AND e.event_type = 'RECEIPT_CONFIRMED') AS received_at
         FROM product_batches b
         JOIN users farmer ON farmer.id = b.created_by
         WHERE b.batch_code IS NOT NULL AND b.current_status = ?
@@ -151,27 +148,49 @@ def list_due_for_retailer(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         """,
         (RECEIVED_STATUS,),
     ).fetchall()
-    result = []
+    batches = []
     for row in rows:
-        paid = row["paid_payment_id"] is not None
-        state = batch_payment_state(row, paid)
         total = (
             money.total_paise(row["quantity"], row["unit_price_paise"])
             if row["unit_price_paise"] is not None
             else None
         )
-        result.append(
+        batches.append(
             {
+                "id": row["id"],
                 "batch_id": row["batch_code"],
                 "product_name": row["product_name"],
                 "farmer_name": row["farmer_name"],
                 "quantity": row["quantity"],
                 "unit": row["unit"],
                 "unit_price_paise": row["unit_price_paise"],
-                "total_paise": total,
+                "total_value_paise": total,
+                "current_status": row["current_status"],
                 "received_at": row["received_at"],
-                "paid_payment_id": row["paid_payment_id"],
-                **state,
+            }
+        )
+    result = []
+    for batch in enrich_batches(conn, batches):
+        payment = batch["payment"]
+        result.append(
+            {
+                "batch_id": batch["batch_id"],
+                "product_name": batch["product_name"],
+                "farmer_name": batch["farmer_name"],
+                "quantity": batch["quantity"],
+                "unit": batch["unit"],
+                "unit_price_paise": batch["unit_price_paise"],
+                "total_paise": batch["total_value_paise"],
+                "received_at": batch["received_at"],
+                "payment_state": payment["status"],
+                "payment_label": payment["label"],
+                "can_pay": payment["can_pay"],
+                "unavailable_reason": (
+                    PRICE_NOT_SET_MESSAGE if payment["status"] == PAYMENT_PRICE_NOT_SET_CODE else None
+                ),
+                "latest_attempt_status": payment["latest_attempt_status"],
+                "failure_reason": payment["failure_reason"],
+                "paid_payment_id": None,
             }
         )
     return result

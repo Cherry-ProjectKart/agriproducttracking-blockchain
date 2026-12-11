@@ -412,7 +412,9 @@ def test_list_returns_only_the_farmers_batches_newest_first(app, client, db_path
 def test_list_is_empty_for_farmer_without_batches(client):
     _as_farmer(client)
 
-    assert client.get("/api/batches").get_json() == {"batches": []}
+    body = client.get("/api/batches").get_json()
+    assert body["batches"] == []
+    assert body["summary"]["batch_count"] == 0
 
 
 def test_get_batch_returns_expected_data(client):

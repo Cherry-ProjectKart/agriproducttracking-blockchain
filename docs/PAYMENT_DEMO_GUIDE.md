@@ -112,6 +112,15 @@ These tests check that:
 - The project does not integrate Razorpay, Stripe, PayPal, UPI, bank APIs or any wallet.
 - The UI never displays a bank, UPI or card screen. Every payment screen carries the simulated warning.
 
+## Farmer view: batches, payment status and tracking
+
+- **My Batches** lists each batch with its payment status, the batch value and the summary totals (total batch value, amount received, amount awaiting payment, paid batches, batches awaiting payment and batches without a price). Totals are calculated from the stored batch and payment records.
+- **Shipment Tracking** shows each batch's timeline: Registered, Shipped, In Transit, Delivered to Retailer, Retailer Receipt Confirmed, Payment Due and Payment Completed. A completed stage shows the time it was recorded. A stage that has not happened is labelled "Not yet" and has no time. Payment is a later stage, with its simulated reference once paid.
+- **Incoming Payments** shows the payment history and a details view.
+- The farmer's views are read-only and only show batches the farmer registered. The list and timeline refresh every 15 seconds.
+
+Statuses shown to the farmer and the retailer are the same: Price Not Set, Payment Not Due, Payment Due, Payment Failed and Paid. "Payment Processing" is not shown because settlement is one synchronous step with no intermediate state.
+
 ## Known limitations
 
 - **Simulated only.** No provider is connected, so nothing can be paid for real.

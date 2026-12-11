@@ -9,7 +9,8 @@ vi.mock('../services/accessService.js', () => ({
 }));
 
 // The panels load their own data; keep those calls off the network in these tests.
-vi.mock('../components/batches/FarmerBatchPanel.jsx', () => ({ default: () => <p>farmer panel</p> }));
+vi.mock('../components/batches/FarmerBatchPanel.jsx', () => ({ default: () => <section id="my-batches">farmer panel</section> }));
+vi.mock('../components/tracking/FarmerShipmentTrackingPanel.jsx', () => ({ default: () => <section id="shipment-tracking">tracking</section> }));
 vi.mock('../components/shipments/DistributorShipmentPanel.jsx', () => ({ default: () => <p>distributor panel</p> }));
 vi.mock('../components/receipts/RetailerReceiptPanel.jsx', () => ({ default: () => <p>retailer panel</p> }));
 vi.mock('../components/ledger/LedgerView.jsx', () => ({ default: () => <p>ledger</p> }));
@@ -17,7 +18,7 @@ vi.mock('../components/history/BatchHistoryPanel.jsx', () => ({ default: () => <
 vi.mock('../components/history/LedgerVerificationPanel.jsx', () => ({ default: () => <p>verification</p> }));
 
 const WORKSPACES = {
-  farmer: { label: 'Farmer', links: ['Dashboard', 'Product batches and registration', 'Incoming payments', 'Batch history', 'Ledger'] },
+  farmer: { label: 'Farmer', links: ['Dashboard', 'My Batches', 'Shipment Tracking', 'Incoming Payments', 'Account', 'Batch history', 'Ledger'] },
   distributor: { label: 'Distributor', links: ['Dashboard', 'Eligible batches and shipment updates', 'Batch history', 'Ledger'] },
   retailer: { label: 'Retailer', links: ['Dashboard', 'Awaiting receipts and confirmation', 'Payments due and history', 'Batch history', 'Ledger'] },
 };
@@ -84,6 +85,8 @@ describe('RoleWorkspacePage navigation', () => {
     renderWorkspace('farmer');
 
     for (const link of document.querySelectorAll('.role-nav__link')) {
+      // /account is a separate page (account settings), so it is not an in-page anchor.
+      if (link.getAttribute('href') === '/account') continue;
       const id = link.getAttribute('href').slice(1);
       expect(document.getElementById(id), `missing anchor #${id}`).not.toBeNull();
     }
